@@ -150,7 +150,10 @@ const mid=s=>[(Math.min(...s.x)+Math.max(...s.x))/2,(Math.min(...s.y)+Math.max(.
 const empty=()=>{const m=strokes.map(mid);return cells.filter(c=>!m.some(([x,y])=>x>=c.x&&x<c.x+c.w&&y>=c.y&&y<c.y+c.h))};
 const ready=()=>strokes.length&&(cells.length===1||!empty().length);
 const say=t=>$('say').textContent=t;
+// Safari округляет точки до целых: на экране линию чуть сглаживаем, в файл идёт как есть.
+const soft=v=>v.map((c,i)=>{const k=Math.min(2,i,v.length-1-i);let q=0;for(let j=i-k;j<=i+k;j++)q+=v[j];return q/(2*k+1)});
 function line(x,s){
+  s={x:soft(s.x),y:soft(s.y)};
   const n=s.x.length;if(!n)return;
   if(n<3&&Math.hypot(s.x[n-1]-s.x[0],s.y[n-1]-s.y[0])<1){x.beginPath();x.arc(s.x[0],s.y[0],1.6,0,7);x.fill();return}
   x.beginPath();x.moveTo(s.x[0],s.y[0]);
@@ -160,7 +163,7 @@ function line(x,s){
 const clear=i=>{const x=$(i).getContext('2d');x.clearRect(0,0,size.w,size.h);return x};
 function draw(){const x=clear('done');strokes.forEach(s=>line(x,s));$('next').classList.toggle('off',!ready());$('undo').classList.toggle('off',!past.length)}
 // ——— перо
-let live=null,id=null,t0=null,before=null,drawn=false;
+let seen=-1,live=null,id=null,t0=null,before=null,drawn=false;
 const L=$('live');
 function add(e){
   let c=[];try{c=e.getCoalescedEvents?e.getCoalescedEvents():[]}catch(_){}
@@ -168,6 +171,7 @@ function add(e){
   const b=L.getBoundingClientRect(),isPen=e.pointerType==='pen';
   for(const p of c){
     const x=p.clientX-b.left,y=p.clientY-b.top;
+    if(p.timeStamp<=seen)continue; seen=p.timeStamp;   // Safari отдаёт часть точек повторно
     if(t0===null)t0=p.timeStamp;
     if(x<0||y<0||x>size.w||y>size.h){if(live&&live.x.length){strokes.push(live);live=blank()}continue}
     let al=Math.PI/2,az=0;
@@ -196,7 +200,7 @@ L.addEventListener('pointerdown',e=>{
   id=e.pointerId;kindNow=e.pointerType;try{L.setPointerCapture(id)}catch(_){}
   if(rubbing||e.buttons&32){before=strokes;was=null;erase(e);return}
   if(t0!==null&&(e.timeStamp-t0)/1000<=last())t0=e.timeStamp-last()*1000-500;
-  live=blank();add(e);
+  live=blank();seen=-1;add(e);
 });
 let kindNow='';
 L.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;before?erase(e):live&&add(e)});

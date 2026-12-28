@@ -33,7 +33,7 @@ button:active{transform:scale(.97)}button.main{background:#2F4468;color:#F7F5F0;
  <p>Мы учим приложение читать рукописные конспекты с формулами, для этого нужен разный почерк. Перепиши стилусом знаки, формулы и несколько фраз. Пиши как в тетради, стараться не надо.</p>
  <p><b>Остановиться можно в любой момент:</b> нажми «Закончить» и пришли всё, что написано. Пригодится любое количество, а продолжить можно позже на этом же устройстве.</p>
  <p>В конце получится файл, его нужно прислать тому, кто дал тебе эту страницу. Сама страница ничего никуда не отправляет.</p>
- <p id="who" hidden><span id="num"></span> <button id="other">Новый человек</button></p>
+ <p id="who" hidden><button id="last" class="main">Продолжить прошлую запись</button> <button id="other">Новый человек</button></p>
  <label class="ok"><input id="agree" type="checkbox"><span id="consent"></span></label>
  <button id="go" class="main off">Начать</button>
  <p id="warn" class="faint" hidden></p>
@@ -82,9 +82,10 @@ $('consent').textContent=D.consent;
 let who=null, loaded;
 const color=()=>$('go').classList.toggle('off',!$('agree').checked);
 function greet(w){
-  who=w;$('who').hidden=!w;$('num').textContent=w?'Последним писал номер '+w.nick+'. Это не ты?':'';
-  $('agree').checked=!!w;$('go').textContent=w?'Продолжить':'Начать';$('warn').hidden=true;color();
+  who=w;$('who').hidden=!w;$('agree').closest('label').hidden=$('go').hidden=!!w;   // прошлый согласие уже давал
+  $('agree').checked=!!w;$('warn').hidden=true;color();
 }
+$('last').onclick=()=>$('go').onclick();
 $('other').onclick=()=>greet(null);
 $('agree').addEventListener('input',color);
 $('go').onclick=async()=>{
@@ -101,7 +102,7 @@ function begin(){who=writer;plan=portion();at=0;if(!plan.length)return finish('�
 function finish(t){
   const n=samples.filter(x=>x.writer===writer.id).length;
   $('sum').textContent=(t?t+' ':'')+(n?'Готово заданий: '+n+'. Осталось прислать файл.':'Пока ничего не написано.');
-  $('mine').textContent='Твой номер '+writer.nick+'. Он есть в имени файла. Захочешь удалить свои образцы, назови его.';$('mine').hidden=!n;
+  $('mine').textContent='Захочешь удалить свои образцы, напиши тому, кто дал тебе эту страницу.';$('mine').hidden=!n;
   $('save').hidden=!n;$('lost').hidden=kept;show('end');
 }
 $('finish').onclick=async()=>{if(id!==null)return;if(ready())await keep();finish()};   // дописанное, но не отправленное тоже считается

@@ -12,8 +12,7 @@ html,body{margin:0;height:100%;background:#E9E6DF;color:#232A36;font:19px/1.4 A,
 [hidden]{display:none!important}
 .sheet{max-width:640px;margin:0 auto;padding:4vh 24px 32px;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 h1{font-size:34px;line-height:1.15;margin:0}p{margin:0}.faint{color:#666C77}
-#who{display:flex;gap:10px;flex-wrap:wrap}
-input[type=text]{font:inherit;color:inherit;border:1px solid #D3D0C8;background:#F7F5F0;border-radius:6px;height:48px;padding:0 14px;width:100%;max-width:260px;-webkit-user-select:text;user-select:text}
+#who{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 label.ok{display:flex;gap:12px;background:#F7F5F0;border-radius:6px;padding:16px;font-size:17px}label.ok input{width:24px;height:24px;flex:none;margin:0;accent-color:#2F4468}
 button{font:inherit;color:inherit;border:0;border-radius:6px;background:#F7F5F0;height:46px;padding:0 18px;transition:transform .12s,opacity .2s}
 button:active{transform:scale(.97)}button.main{background:#2F4468;color:#F7F5F0;font-weight:700;padding:0 28px}button.off{opacity:.35}button.on{background:#2F4468;color:#F7F5F0}
@@ -34,9 +33,7 @@ button:active{transform:scale(.97)}button.main{background:#2F4468;color:#F7F5F0;
  <p>Мы учим приложение читать рукописные конспекты с формулами, для этого нужен разный почерк. Перепиши стилусом знаки, формулы и несколько фраз. Пиши как в тетради, стараться не надо.</p>
  <p><b>Остановиться можно в любой момент:</b> нажми «Закончить» и пришли всё, что написано. Пригодится любое количество, а продолжить можно позже на этом же устройстве.</p>
  <p>В конце получится файл, его нужно прислать тому, кто дал тебе эту страницу. Сама страница ничего никуда не отправляет.</p>
- <p><b>Кто пишет</b></p>
- <div id="who"></div>
- <input id="far" type="text" inputmode="numeric" maxlength="5" placeholder="Номер, если помнишь" aria-label="Номер с другого устройства" autocomplete="off" hidden>
+ <p id="who" hidden><span id="num"></span> <button id="other">Новый человек</button></p>
  <label class="ok"><input id="agree" type="checkbox"><span id="consent"></span></label>
  <button id="go" class="main off">Начать</button>
  <p id="warn" class="faint" hidden></p>
@@ -52,9 +49,11 @@ button:active{transform:scale(.97)}button.main{background:#2F4468;color:#F7F5F0;
  <p id="sum"></p>
  <button id="save" class="main">Скачать файл</button>
  <p id="mine" class="faint"></p>
- <p id="where" class="faint">Он появится в загрузках. Пришли его тому, кто дал тебе эту страницу.</p>
+ <p id="where" class="faint">Файл появится в загрузках. Пришли его тому, кто дал тебе эту страницу.</p>
+ <p class="faint">Пишут несколько человек с одного планшета? Нажмите «Новый человек», а файл пришлите один раз, после последнего: в нём будет почерк всех.</p>
  <p id="lost" class="faint" hidden>Не закрывай страницу, пока файл не скачан: этот браузер не хранит написанное.</p>
  <button id="more">Написать ещё</button>
+ <button id="next1">Новый человек</button>
 </div>
 <script>
 'use strict';
@@ -79,27 +78,22 @@ function portion(){
 const show=n=>{for(const i of['start','work','end'])$(i).hidden=i!==n;scrollTo(0,0)};
 $('consent').textContent=D.consent;
 // Имени не спрашиваем: номер случайный, по нему почерки не путаются.
-// who: человек с этого устройства, 'new' впервые, 'far' есть номер с другого устройства, null ещё не выбрано.
+// who: кто писал последним на этом устройстве, null новый человек.
 let who=null, loaded;
-const color=()=>$('go').classList.toggle('off',!who||!$('agree').checked);
+const color=()=>$('go').classList.toggle('off',!$('agree').checked);
 function greet(w){
-  who=w;const known=w&&w.id;
-  $('who').textContent='';
-  const add=(t,v)=>{const b=document.createElement('button');b.textContent=t;b.className=v===who?'on':'';b.setAttribute('aria-pressed',v===who);b.onclick=()=>greet(v);$('who').append(b)};
-  for(const p of people){const n=samples.filter(x=>x.writer===p.id).length;add((/^\d+$/.test(p.nick)?'Номер ':'')+p.nick+', заданий: '+n,p)}
-  add('Пишу впервые','new');add('Есть номер с другого устройства','far');
-  $('far').hidden=w!=='far';$('agree').checked=!!known;$('go').textContent=known?'Продолжить':'Начать';$('warn').hidden=true;color();
+  who=w;$('who').hidden=!w;$('num').textContent=w?'Последним писал номер '+w.nick+'. Это не ты?':'';
+  $('agree').checked=!!w;$('go').textContent=w?'Продолжить':'Начать';$('warn').hidden=true;color();
 }
+$('other').onclick=()=>greet(null);
 $('agree').addEventListener('input',color);
 $('go').onclick=async()=>{
   await loaded;
-  if(!who){$('warn').hidden=false;$('warn').textContent='Выбери, кто пишет.';return}
   if(!$('agree').checked){$('warn').hidden=false;$('warn').textContent='Нужна галочка согласия.';return}
   document.activeElement&&document.activeElement.blur();
-  writer=who.id?who:null;
+  writer=who;
   if(!writer){let n;do n=String(10000+crypto.getRandomValues(new Uint32Array(1))[0]%90000);while(people.some(w=>w.nick===n));
     writer={id:uid(),nick:n,agreed:now(),consent:D.consent};
-    if(who==='far')writer.before=$('far').value.replace(/\D/g,'')||'не помнит';
     people.push(writer);kept=await put('w',writer.id,writer)&&kept}
   begin();
 };
@@ -112,6 +106,7 @@ function finish(t){
 }
 $('finish').onclick=async()=>{if(id!==null)return;if(ready())await keep();finish()};   // дописанное, но не отправленное тоже считается
 $('more').onclick=()=>begin();
+$('next1').onclick=()=>{greet(null);show('start');scrollTo(0,0)};
 const apple=/iPad|iPhone/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 if(apple){$('save').textContent='Отправить файл';$('where').textContent='Выбери Telegram и того, кто дал тебе эту страницу. Или «Сохранить в Файлы» и пришли потом.'}
 $('save').onclick=async()=>{
@@ -233,5 +228,5 @@ async function keep(){
   busy=false;strokes=[];past=[];
 }
 loaded=(async()=>{db=await open();if(db){try{people=await all('w');samples=await all('s')}catch(e){db=null}}kept=!!db;people.sort((a,b)=>a.agreed<b.agreed?-1:1);
- greet(people.length>1?null:people[0]||'new')})();
+ const last=samples.reduce((a,x)=>!a||x.s.date>a.s.date?x:a,null);greet(last&&people.find(p=>p.id===last.writer)||null)})();
 </script></body></html>
